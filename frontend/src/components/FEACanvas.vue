@@ -116,6 +116,17 @@ function draw() {
   // Draw nodes
   for (const node of nodes) {
     const [x, y] = toScreen(node.x, node.y);
+    const isNodeSelected = store.selectedNode === node.id;
+
+    if (isNodeSelected) {
+      ctx.beginPath();
+      ctx.arc(x, y, 10, 0, Math.PI * 2);
+      ctx.strokeStyle = '#a855f7';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([3, 2]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
 
     if (node.fixed) {
       // Draw triangle for fixed nodes
@@ -124,14 +135,14 @@ function draw() {
       ctx.lineTo(x - 6, y + 4);
       ctx.lineTo(x + 6, y + 4);
       ctx.closePath();
-      ctx.fillStyle = '#f97316';
+      ctx.fillStyle = isNodeSelected ? '#c084fc' : '#f97316';
       ctx.fill();
-      ctx.strokeStyle = '#ea580c';
+      ctx.strokeStyle = isNodeSelected ? '#9333ea' : '#ea580c';
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
       // Hatching below
-      ctx.strokeStyle = '#f97316';
+      ctx.strokeStyle = isNodeSelected ? '#c084fc' : '#f97316';
       ctx.lineWidth = 1;
       for (let i = -8; i <= 8; i += 4) {
         ctx.beginPath();
@@ -141,12 +152,19 @@ function draw() {
       }
     } else {
       ctx.beginPath();
-      ctx.arc(x, y, 4, 0, Math.PI * 2);
-      ctx.fillStyle = '#e2e8f0';
+      ctx.arc(x, y, isNodeSelected ? 5 : 4, 0, Math.PI * 2);
+      ctx.fillStyle = isNodeSelected ? '#c084fc' : '#e2e8f0';
       ctx.fill();
-      ctx.strokeStyle = '#64748b';
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = isNodeSelected ? '#9333ea' : '#64748b';
+      ctx.lineWidth = isNodeSelected ? 2 : 1;
       ctx.stroke();
+    }
+
+    if (isNodeSelected) {
+      ctx.fillStyle = '#a855f7';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`N${node.id}`, x, y - 14);
     }
   }
 
@@ -295,6 +313,29 @@ function handleClick(e: MouseEvent) {
   const drawOffsetX = margin - minX * drawScale + (W - margin * 2 - worldW * drawScale) / 2;
   const drawOffsetY = margin - minY * drawScale + (H - margin * 2 - worldH * drawScale) / 2;
 
+  // Find nearest node (higher priority)
+  let bestNodeDist = 12;
+  let bestNodeId: number | null = null;
+
+  for (const node of nodes) {
+    const nx = node.x * drawScale + drawOffsetX;
+    const ny = node.y * drawScale + drawOffsetY;
+    const dist = Math.sqrt((mx - nx) ** 2 + (my - ny) ** 2);
+
+    if (dist < bestNodeDist) {
+      bestNodeDist = dist;
+      bestNodeId = node.id;
+    }
+  }
+
+  // If a node was found, select it and clear element selection
+  if (bestNodeId !== null) {
+    store.selectNode(bestNodeId);
+    store.selectElement(null);
+    draw();
+    return;
+  }
+
   // Find nearest element
   let bestDist = 15;
   let bestId: number | null = null;
@@ -327,6 +368,7 @@ function handleClick(e: MouseEvent) {
   }
 
   store.selectElement(bestId);
+  store.selectNode(null);
   draw();
 }
 
@@ -341,6 +383,7 @@ watch(
     store.showDeformed,
     store.deformationScale,
     store.selectedElement,
+    store.selectedNode,
     store.heatmapMode,
     store.elementColors,
   ],

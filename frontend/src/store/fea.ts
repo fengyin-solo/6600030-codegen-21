@@ -16,6 +16,7 @@ export const useFEAStore = defineStore('fea', () => {
   const showDeformed = ref(false);
   const deformationScale = ref(10);
   const selectedElement = ref<number | null>(null);
+  const selectedNode = ref<number | null>(null);
   const heatmapMode = ref<'stress' | 'strain' | 'force'>('stress');
 
   // ─── Actions ──────────────────────────────────────────────────────────────
@@ -23,6 +24,7 @@ export const useFEAStore = defineStore('fea', () => {
     selectedPreset.value = name;
     result.value = null;
     selectedElement.value = null;
+    selectedNode.value = null;
     switch (name) {
       case 'cantilever':
         model.value = presetCantileverBeam();
@@ -48,6 +50,10 @@ export const useFEAStore = defineStore('fea', () => {
 
   function selectElement(id: number | null) {
     selectedElement.value = id;
+  }
+
+  function selectNode(id: number | null) {
+    selectedNode.value = id;
   }
 
   function setHeatmapMode(mode: 'stress' | 'strain' | 'force') {
@@ -110,6 +116,15 @@ export const useFEAStore = defineStore('fea', () => {
     return colors;
   });
 
+  const selectedNodeData = computed(() => {
+    if (selectedNode.value === null) return null;
+    const node = model.value.nodes.find((n) => n.id === selectedNode.value);
+    if (!node) return null;
+    const load = model.value.loads.find((l) => l.nodeId === selectedNode.value) || null;
+    const reaction = result.value?.reactionForces.find((r) => r.nodeId === selectedNode.value) || null;
+    return { node, load, reaction };
+  });
+
   return {
     model,
     result,
@@ -117,14 +132,17 @@ export const useFEAStore = defineStore('fea', () => {
     showDeformed,
     deformationScale,
     selectedElement,
+    selectedNode,
     heatmapMode,
     maxStress,
     maxDisplacement,
     elementColors,
+    selectedNodeData,
     loadPreset,
     solve,
     toggleDeformed,
     selectElement,
+    selectNode,
     setHeatmapMode,
     addLoad,
     toggleFixed,
