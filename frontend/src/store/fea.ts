@@ -42,6 +42,7 @@ export const useFEAStore = defineStore('fea', () => {
 
   function solve() {
     result.value = feaSolve(model.value);
+    model.value.nodes = [...model.value.nodes];
   }
 
   function toggleDeformed() {
@@ -117,12 +118,38 @@ export const useFEAStore = defineStore('fea', () => {
   });
 
   const selectedNodeData = computed(() => {
-    if (selectedNode.value === null) return null;
-    const node = model.value.nodes.find((n) => n.id === selectedNode.value);
+    const id = selectedNode.value;
+    if (id === null) return null;
+    const node = model.value.nodes.find((n) => n.id === id);
     if (!node) return null;
-    const load = model.value.loads.find((l) => l.nodeId === selectedNode.value) || null;
-    const reaction = result.value?.reactionForces.find((r) => r.nodeId === selectedNode.value) || null;
-    return { node, load, reaction };
+    const load = model.value.loads.find((l) => l.nodeId === id) || null;
+    const reaction = result.value?.reactionForces.find((r) => r.nodeId === id) || null;
+
+    return {
+      id: node.id,
+      x: node.x,
+      y: node.y,
+      fixed: node.fixed,
+      displacementX: node.displacementX,
+      displacementY: node.displacementY,
+      displacementMag: Math.sqrt(node.displacementX ** 2 + node.displacementY ** 2),
+      load: load
+        ? {
+            nodeId: load.nodeId,
+            fx: load.fx,
+            fy: load.fy,
+            mag: Math.sqrt(load.fx ** 2 + load.fy ** 2),
+          }
+        : null,
+      reaction: reaction
+        ? {
+            nodeId: reaction.nodeId,
+            fx: reaction.fx,
+            fy: reaction.fy,
+            mag: Math.sqrt(reaction.fx ** 2 + reaction.fy ** 2),
+          }
+        : null,
+    };
   });
 
   return {

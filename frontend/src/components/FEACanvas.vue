@@ -9,7 +9,9 @@ let offsetX = 50;
 let offsetY = 50;
 let scale = 1;
 let isDragging = false;
+let dragMoved = false;
 let lastMouse = { x: 0, y: 0 };
+let downMouse = { x: 0, y: 0 };
 
 function worldToScreen(x: number, y: number): [number, number] {
   return [x * scale + offsetX, y * scale + offsetY];
@@ -267,13 +269,22 @@ function draw() {
 
 function handleMouseDown(e: MouseEvent) {
   isDragging = true;
+  dragMoved = false;
+  downMouse = { x: e.clientX, y: e.clientY };
   lastMouse = { x: e.clientX, y: e.clientY };
 }
 
 function handleMouseMove(e: MouseEvent) {
   if (!isDragging) return;
-  offsetX += e.clientX - lastMouse.x;
-  offsetY += e.clientY - lastMouse.y;
+  const dx = e.clientX - lastMouse.x;
+  const dy = e.clientY - lastMouse.y;
+  const totalDx = e.clientX - downMouse.x;
+  const totalDy = e.clientY - downMouse.y;
+  if (Math.sqrt(totalDx * totalDx + totalDy * totalDy) > 3) {
+    dragMoved = true;
+  }
+  offsetX += dx;
+  offsetY += dy;
   lastMouse = { x: e.clientX, y: e.clientY };
   draw();
 }
@@ -291,11 +302,15 @@ function handleWheel(e: WheelEvent) {
 }
 
 function handleClick(e: MouseEvent) {
+  if (dragMoved) return;
+
   const rect = canvas.value!.getBoundingClientRect();
   const mx = e.clientX - rect.left;
   const my = e.clientY - rect.top;
 
   const { nodes, elements } = store.model;
+  if (nodes.length === 0) return;
+
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (const n of nodes) {
     minX = Math.min(minX, n.x);
@@ -313,22 +328,21 @@ function handleClick(e: MouseEvent) {
   const drawOffsetX = margin - minX * drawScale + (W - margin * 2 - worldW * drawScale) / 2;
   const drawOffsetY = margin - minY * drawScale + (H - margin * 2 - worldH * drawScale) / 2;
 
-  // Find nearest node (higher priority)
-  let bestNodeDist = 12;
+  // Step 1: Find nearest node with larger hit radius (16px, reliable for click target)
+  let bestNodeDist = 16;
   let bestNodeId: number | null = null;
 
   for (const node of nodes) {
     const nx = node.x * drawScale + drawOffsetX;
     const ny = node.y * drawScale + drawOffsetY;
     const dist = Math.sqrt((mx - nx) ** 2 + (my - ny) ** 2);
-
     if (dist < bestNodeDist) {
       bestNodeDist = dist;
       bestNodeId = node.id;
     }
   }
 
-  // If a node was found, select it and clear element selection
+  // Step 2: If node hit - select node ONLY, clear element
   if (bestNodeId !== null) {
     store.selectNode(bestNodeId);
     store.selectElement(null);
@@ -336,9 +350,9 @@ function handleClick(e: MouseEvent) {
     return;
   }
 
-  // Find nearest element
-  let bestDist = 15;
-  let bestId: number | null = null;
+  // Step 3: Otherwise find nearest element
+  let bestElemDist = 14;
+  let bestElemId: number | null = null;
 
   for (const el of elements) {
     const n1 = nodes.find((n) => n.id === el.nodeIds[0]);
@@ -350,24 +364,25 @@ function handleClick(e: MouseEvent) {
     const x2 = n2.x * drawScale + drawOffsetX;
     const y2 = n2.y * drawScale + drawOffsetY;
 
-    // Point-to-segment distance
+    // Point-to-segment distance, exclude endpoints (nodes) from element hit zone
     const dx = x2 - x1;
     const dy = y2 - y1;
     const len2 = dx * dx + dy * dy;
     if (len2 === 0) continue;
     let t = ((mx - x1) * dx + (my - y1) * dy) / len2;
-    t = Math.max(0, Math.min(1, t));
+    t = Math.max(0.08, Math.min(0.92, t));
     const px = x1 + t * dx;
     const py = y1 + t * dy;
     const dist = Math.sqrt((mx - px) ** 2 + (my - py) ** 2);
 
-    if (dist < bestDist) {
-      bestDist = dist;
-      bestId = el.id;
+    if (dist < bestElemDist) {
+      bestElemDist = dist;
+      bestElemId = el.id;
     }
   }
 
-  store.selectElement(bestId);
+  // Step 4: Select element OR clear all (click on blank)
+  store.selectElement(bestElemId);
   store.selectNode(null);
   draw();
 }

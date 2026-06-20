@@ -6,29 +6,11 @@ const store = useFEAStore();
 
 const data = computed(() => store.selectedNodeData);
 
-const displacementMag = computed(() => {
-  if (!data.value) return 0;
-  const { node } = data.value;
-  return Math.sqrt(node.displacementX ** 2 + node.displacementY ** 2);
-});
-
-const loadMag = computed(() => {
-  if (!data.value?.load) return 0;
-  const { fx, fy } = data.value.load;
-  return Math.sqrt(fx ** 2 + fy ** 2);
-});
-
-const reactionMag = computed(() => {
-  if (!data.value?.reaction) return 0;
-  const { fx, fy } = data.value.reaction;
-  return Math.sqrt(fx ** 2 + fy ** 2);
-});
-
 const connectedElements = computed(() => {
   if (!data.value) return [];
-  const { node } = data.value;
+  const nodeId = data.value.id;
   return store.model.elements.filter(
-    (el) => el.nodeIds[0] === node.id || el.nodeIds[1] === node.id
+    (el) => el.nodeIds[0] === nodeId || el.nodeIds[1] === nodeId
   );
 });
 </script>
@@ -47,7 +29,7 @@ const connectedElements = computed(() => {
       <!-- Node header -->
       <div class="flex items-center gap-2">
         <div class="w-4 h-4 rounded-full bg-purple-500" />
-        <span class="text-slate-200 font-medium">节点 #{{ data.node.id }}</span>
+        <span class="text-slate-200 font-medium">节点 #{{ data.id }}</span>
       </div>
 
       <!-- Coordinates -->
@@ -55,13 +37,13 @@ const connectedElements = computed(() => {
         <div class="bg-slate-900 rounded p-2">
           <div class="text-slate-400">X 坐标</div>
           <div class="text-sm font-mono text-slate-200">
-            {{ data.node.x.toFixed(4) }} m
+            {{ data.x.toFixed(4) }} m
           </div>
         </div>
         <div class="bg-slate-900 rounded p-2">
           <div class="text-slate-400">Y 坐标</div>
           <div class="text-sm font-mono text-slate-200">
-            {{ data.node.y.toFixed(4) }} m
+            {{ data.y.toFixed(4) }} m
           </div>
         </div>
       </div>
@@ -71,17 +53,17 @@ const connectedElements = computed(() => {
         <div class="text-slate-400 mb-1">约束状态</div>
         <div
           class="rounded p-2 flex items-center gap-2"
-          :class="data.node.fixed ? 'bg-orange-950/50 border border-orange-800/50' : 'bg-slate-900'"
+          :class="data.fixed ? 'bg-orange-950/50 border border-orange-800/50' : 'bg-slate-900'"
         >
           <div
             class="w-3 h-3 rounded"
-            :class="data.node.fixed ? 'bg-orange-500' : 'bg-slate-600'"
+            :class="data.fixed ? 'bg-orange-500' : 'bg-slate-600'"
           />
           <span
             class="font-medium"
-            :class="data.node.fixed ? 'text-orange-400' : 'text-slate-400'"
+            :class="data.fixed ? 'text-orange-400' : 'text-slate-400'"
           >
-            {{ data.node.fixed ? '固定约束 (全自由度锁定)' : '自由节点 (无约束)' }}
+            {{ data.fixed ? '固定约束 (全自由度锁定)' : '自由节点 (无约束)' }}
           </span>
         </div>
       </div>
@@ -97,21 +79,21 @@ const connectedElements = computed(() => {
           <div class="bg-slate-900 rounded p-2">
             <div class="text-slate-500 text-[10px]">ΔX</div>
             <div class="text-sm font-bold text-amber-400">
-              {{ (data.node.displacementX * 1000).toFixed(4) }}
+              {{ (data.displacementX * 1000).toFixed(4) }}
               <span class="text-[10px] text-slate-500">mm</span>
             </div>
           </div>
           <div class="bg-slate-900 rounded p-2">
             <div class="text-slate-500 text-[10px]">ΔY</div>
             <div class="text-sm font-bold text-amber-400">
-              {{ (data.node.displacementY * 1000).toFixed(4) }}
+              {{ (data.displacementY * 1000).toFixed(4) }}
               <span class="text-[10px] text-slate-500">mm</span>
             </div>
           </div>
           <div class="bg-slate-900 rounded p-2">
             <div class="text-slate-500 text-[10px]">合位移</div>
             <div class="text-sm font-bold text-yellow-400">
-              {{ (displacementMag * 1000).toFixed(4) }}
+              {{ (data.displacementMag * 1000).toFixed(4) }}
               <span class="text-[10px] text-slate-500">mm</span>
             </div>
           </div>
@@ -145,7 +127,7 @@ const connectedElements = computed(() => {
           <div class="bg-slate-900 rounded p-2">
             <div class="text-slate-500 text-[10px]">合力</div>
             <div class="text-sm font-bold text-rose-400">
-              {{ (loadMag / 1000).toFixed(2) }}
+              {{ (data.load.mag / 1000).toFixed(2) }}
               <span class="text-[10px] text-slate-500">kN</span>
             </div>
           </div>
@@ -153,7 +135,7 @@ const connectedElements = computed(() => {
       </div>
 
       <!-- Reaction forces (for fixed nodes) -->
-      <div v-if="data.node.fixed" class="border-t border-slate-700 pt-3">
+      <div v-if="data.fixed" class="border-t border-slate-700 pt-3">
         <div class="text-slate-300 font-medium mb-2 flex items-center gap-2">
           <span class="w-1.5 h-1.5 rounded-full bg-teal-400" />
           支座反力
@@ -180,7 +162,7 @@ const connectedElements = computed(() => {
           <div class="bg-slate-900 rounded p-2">
             <div class="text-slate-500 text-[10px]">合反力</div>
             <div class="text-sm font-bold text-cyan-400">
-              {{ (reactionMag / 1000).toFixed(2) }}
+              {{ (data.reaction.mag / 1000).toFixed(2) }}
               <span class="text-[10px] text-slate-500">kN</span>
             </div>
           </div>
@@ -196,7 +178,7 @@ const connectedElements = computed(() => {
           <button
             v-for="el in connectedElements"
             :key="el.id"
-            class="px-2 py-0.5 text-[10px] rounded font-mono transition-colors"
+            class="px-2 py-0.5 text-[10px] rounded font-mono transition-colors hover:ring-1 hover:ring-purple-500"
             :style="{
               backgroundColor: store.elementColors.get(el.id) || '#334155',
               color: '#0f172a',
